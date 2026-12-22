@@ -1,10 +1,15 @@
 import { M, SILHOUETTE, t, esc, get, theatre, setTheatre } from "./common.mjs";
+import { defaultZones } from "./zones.mjs";
+import { openPlayerMoves } from "./story.mjs";
 
 let stage, shownScene, shownSrc;
 const pending = new Map(); // wheel changes waiting to be saved
 export const view = { forceGrid: false };
 export const currentScene = () => canvas?.scene ?? game.scenes.active;
-export const zonesOf = data => data.zones?.length ? data.zones : [t("ZoneClose"), t("ZoneNear"), t("ZoneFar")];
+export const zonesOf = data => data.zones?.length ? data.zones : defaultZones();
+const zoneOf = (state, zones) => Math.min(zones.length - 1, Math.max(0, state.zi ?? zones.indexOf(state.zone)));
+const stillMotion = () => get("reducedMotion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const slide = (element, dx, dy) => element.animate({ translate: [`${dx}px ${dy}px`, "0px 0px"] }, { duration: 450, easing: "cubic-bezier(.22, .8, .3, 1)" });
 export const partyActors = () => [...new Set(game.users.filter(u => !u.isGM && u.character).map(u => u.character))];
 
 export function sceneBackground(scene) {
@@ -33,7 +38,21 @@ const button = (action, icon, label, pressed) =>
   `<button type="button" data-do="${action}" aria-label="${esc(t(label))}" data-tooltip="${esc(t(label))}" ${pressed === undefined ? "" : `aria-pressed="${!!pressed}"`}><i class="fa-solid ${icon}"></i></button>`;
 
 const handle = (kind, icon, label) =>
-  `<span class="cally-handle ${kind}" data-handle="${kind}" data-tooltip="${esc(t(label))}" aria-hidden="true"><i class="fa-solid ${icon}"></i></span>`;
+  `<button type="button" class="cally-handle ${kind}" data-handle="${kind}" data-tooltip="${esc(t(label))}" aria-label="${esc(t(label))}"><i class="fa-solid ${icon}"></i></button>`;
+
+/* Arrow keys do the work of the handles for keyboard users. */
+function onHandleKey(event) {
+  const grip = event.target.closest("[data-handle]");
+  const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[event.key];
+  if (!grip || !step) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const scene = currentScene();
+  const actor = game.actors.get(grip.closest("[data-actor]").dataset.actor);
+  const s = stateOf(scene, actor);
+  setState(scene, actor, grip.dataset.handle === "resize"
+    ? { scale: sized((s.scale ?? 1) + step * 0.1) } : { rot: spun((s.rot ?? 0) + step * 15) });
+}
 
 /* Drag the corner handle to resize, or the side handle to spin (hold Shift to snap to 15°). */
 function dragHandle(event, grip) {
@@ -91,6 +110,7 @@ function ensureStage() {
   stage.addEventListener("drop", onDrop);
   stage.addEventListener("click", onClick);
   stage.addEventListener("pointerdown", onDragPortrait);
+  stage.addEventListener("keydown", onHandleKey);
   stage.addEventListener("wheel", onWheel, { passive: false });
   return stage;
 }
@@ -113,9 +133,7 @@ function portrait(actor, scene, { pc, style, index, zones }) {
   const acted = ["acted", "both"].includes(tracking);
   let tools = "";
   if (mine) {
-    tools += button("smaller", "fa-minus", "Smaller") + button("bigger", "fa-plus", "Bigger")
-      + button("left", "fa-rotate-left", "SpinLeft") + button("right", "fa-rotate-right", "SpinRight")
-      + button("flip", "fa-left-right", "Flip", s.flip) + button("reset", "fa-arrows-rotate", "Reset")
+    tools += button("flip", "fa-left-right", "Flip", s.flip) + button("reset", "fa-arrows-rotate", "Reset")
       + button("notes", "fa-tag", "PortraitTags");
     if (style === "zones") tools += button("zonePrev", "fa-arrow-left", "ZonePrev") + button("zoneNext", "fa-arrow-right", "ZoneNext");
     if (acted) tools += button("acted", "fa-check", "Acted", s.acted);
@@ -179,9 +197,9 @@ export function render() {
   });
   partyActors().forEach((actor, index) => people.push({ actor, pc: true, index }));
   const draw = p => portrait(p.actor, scene, { ...p, style, zones });
-  const zoneIndex = p => Math.max(0, zones.indexOf(stateOf(scene, p.actor).zone));
+  const zoneIndex = p => zoneOf(stateOf(scene, p.actor), zones);
   const cast = style === "free" ? people.map(draw).join("")
-    : style === "zones" ? zones.map((zone, i) => `<div class="zone" data-zone="${esc(zone)}"><h2>${esc(zone)}</h2><div class="row">${people.filter(p => zoneIndex(p) === i).map(draw).join("")}</div></div>`).join("")
+    : style === "zones" ? zones.map((zone, i) => `<div class="zone" data-zone="${i}"><h2>${esc(zone)}</h2><div class="row">${people.filter(p => zoneIndex(p) === i).map(draw).join("")}</div></div>`).join("")
     : [false, true].map(pc => `<div class="row">${people.filter(p => p.pc === pc).map(draw).join("")}</div>`).join("");
   const trackers = (data.trackers ?? []).filter(tr => game.user.isGM || !tr.hidden).map(trackerHtml).join("");
   const title = scene.navName || scene.name;
@@ -189,10 +207,23 @@ export function render() {
   // Keep keyboard focus on the same control after redrawing
   const focused = stage.contains(document.activeElement) ? document.activeElement : null;
   const key = focused?.closest("[data-actor], [data-tracker]");
-  const selector = key && `[${key.dataset.actor ? "data-actor" : "data-tracker"}="${key.dataset.actor ?? key.dataset.tracker}"] [data-do="${focused.dataset.do}"]`;
+  const selector = key && `[${key.dataset.actor ? "data-actor" : "data-tracker"}="${key.dataset.actor ?? key.dataset.tracker}"] ${focused.dataset.handle ? `[data-handle="${focused.dataset.handle}"]` : `[data-do="${focused.dataset.do}"]`}`;
+  // Remember where everyone stood so they can glide to their new places
+  const spots = () => [...stage.querySelectorAll(".cally-content [data-actor]")];
+  const before = new Map(scene.id === shownScene ? spots().map(f => [f.dataset.actor, f.getBoundingClientRect()]) : []);
+  const clues = (data.secrets ?? []).filter(s => s.revealed).map(s => `<li>${esc(s.text)}</li>`).join("");
+  const moves = get("moves").some(m => m.who === "player")
+    ? `<button type="button" class="cally-moves" data-do="moves"><i class="fa-solid fa-dice"></i> ${esc(t("Moves"))}</button>` : "";
   stage.querySelector(".cally-content").innerHTML = `
-    <header><h1>${esc(title)}</h1><ul>${(data.tags ?? []).map(tag => `<li>${esc(tag)}</li>`).join("")}</ul><ul>${trackers}</ul></header>
-    <div class="cally-cast style-${style}">${cast}</div>`;
+    <header><h1>${esc(title)}</h1><ul>${(data.tags ?? []).map(tag => `<li>${esc(tag)}</li>`).join("")}</ul><ul>${trackers}</ul><ul>${clues}</ul></header>
+    <div class="cally-cast style-${style}">${cast}</div>${moves}`;
+  if (!stillMotion()) for (const figure of spots()) {
+    const old = before.get(figure.dataset.actor);
+    if (!old) continue;
+    const now = figure.getBoundingClientRect();
+    const dx = old.left - now.left, dy = old.bottom - now.bottom;
+    if (Math.hypot(dx, dy) > 2) slide(figure, dx, dy);
+  }
   if (selector) stage.querySelector(selector)?.focus();
 
   if (scene.id !== shownScene) {
@@ -239,6 +270,7 @@ async function onClick(event) {
   if (!target) return;
   const scene = currentScene();
   const action = target.dataset.do;
+  if (action === "moves") return openPlayerMoves();
   const tracker = target.closest("[data-tracker]");
   if (tracker) return onTracker(scene, tracker.dataset.tracker, action);
   const figure = target.closest("[data-actor]");
@@ -249,18 +281,13 @@ async function onClick(event) {
   const cast = theatre(scene).cast ?? [];
   switch (action) {
     case "open": if (actor.testUserPermission(game.user, "LIMITED")) actor.sheet.render({ force: true }); return;
-    case "smaller": return set({ scale: sized((s.scale ?? 1) - 0.15) });
-    case "bigger": return set({ scale: sized((s.scale ?? 1) + 0.15) });
-    case "left": return set({ rot: spun((s.rot ?? 0) - 15) });
-    case "right": return set({ rot: spun((s.rot ?? 0) + 15) });
     case "flip": return set({ flip: !s.flip });
     case "reset": return set({ scale: 1, rot: 0, flip: false });
     case "acted": return set({ acted: !s.acted });
     case "zonePrev":
     case "zoneNext": {
       const zones = zonesOf(theatre(scene));
-      const i = Math.max(0, zones.indexOf(s.zone)) + (action === "zoneNext" ? 1 : -1);
-      return set({ zone: zones[Math.min(zones.length - 1, Math.max(0, i))] });
+      return set({ zi: Math.min(zones.length - 1, Math.max(0, zoneOf(s, zones) + (action === "zoneNext" ? 1 : -1))) });
     }
     case "notes": {
       const value = await foundry.applications.api.DialogV2.prompt({
@@ -322,7 +349,7 @@ function onDragPortrait(event) {
       figure.style.pointerEvents = "none";
       figure.style.translate = `${mx}px ${my}px`;
       const zone = document.elementFromPoint(e.clientX, e.clientY)?.closest("#cally-stage [data-zone]");
-      changes = { zone: zone?.dataset.zone };
+      changes = { zi: zone ? Number(zone.dataset.zone) : null, mx, my };
     }
   };
   const up = async () => {
@@ -330,8 +357,14 @@ function onDragPortrait(event) {
     window.removeEventListener("pointerup", up);
     if (!changes) return;
     setTimeout(() => delete figure.dataset.dragged, 0);
-    figure.style.pointerEvents = figure.style.translate = "";
-    if (free || changes.zone) await setState(currentScene(), game.actors.get(figure.dataset.actor), changes);
+    const scene = currentScene();
+    const actor = game.actors.get(figure.dataset.actor);
+    if (free) return setState(scene, actor, changes);
+    figure.style.pointerEvents = "";
+    // Stay under the pointer until the redraw, which glides from here; otherwise glide back
+    if (changes.zi !== null && changes.zi !== zoneOf(stateOf(scene, actor), zonesOf(theatre(scene)))) return setState(scene, actor, { zi: changes.zi });
+    figure.style.translate = "";
+    if (!stillMotion()) slide(figure, changes.mx, changes.my);
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);

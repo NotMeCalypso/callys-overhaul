@@ -18,4 +18,4 @@ Player characters appear automatically once each player has an assigned characte
 See [FEATURES.md](FEATURES.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Releasing
-Create a release tagged `v0.4.0` and attach `module.json` and `callys-overhaul-0.4.0.zip`.
+Create a release tagged `v0.5.1` and attach `module.json` and `callys-overhaul-0.5.1.zip`.

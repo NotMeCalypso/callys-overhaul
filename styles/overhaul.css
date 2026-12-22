@@ -39,11 +39,12 @@ body.cally-theatre #board, body.cally-theatre #scene-controls, body.cally-theatr
 .zone { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; border: 1px dashed rgba(255, 255, 255, .35); border-radius: 16px; padding: .5em; background: rgba(12, 9, 30, .28); }
 #cally-stage .zone h2 { order: 2; margin: .4em 0 0; border: 0; text-align: center; font: 600 1.1em var(--cally-font); color: var(--cally-text); }
 .cally-art { position: relative; }
-.cally-handle { position: absolute; z-index: 2; display: grid; place-items: center; width: 2.2em; height: 2.2em; border-radius: 50%;
+#cally-stage .cally-handle { position: absolute; z-index: 2; display: grid; place-items: center; width: 1.4em; height: 1.4em; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%;
   color: var(--cally-ink); background: var(--cally-accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); opacity: 0; touch-action: none; }
-.cally-handle.spin { left: 0; top: 55%; cursor: grab; }
-.cally-handle.resize { right: 0; bottom: 0; cursor: nwse-resize; }
-.cally-portrait:hover .cally-handle, .cally-portrait:focus-within .cally-handle { opacity: 1; }
+#cally-stage .cally-handle i { font-size: .65em; margin: 0; }
+#cally-stage .cally-handle.spin { left: 0; top: 55%; cursor: grab; }
+#cally-stage .cally-handle.resize { right: 0; bottom: 0; cursor: nwse-resize; }
+#cally-stage .cally-portrait:hover .cally-handle, #cally-stage .cally-portrait:focus-within .cally-handle { opacity: 1; }
 .movable { cursor: grab; touch-action: none; }
 .hidden-npc .cally-face, .cally-tracker.hidden-npc { opacity: .45; }
 .cally-tools { position: absolute; top: 0; left: 50%; translate: -50% 0; z-index: 2; width: max-content; max-width: 12em; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; opacity: 0; }
@@ -68,3 +69,20 @@ body.cally-theatre #board, body.cally-theatre #scene-controls, body.cally-theatr
 #cally-stage :focus-visible, .cally-tab :focus-visible { outline: 3px solid var(--cally-accent); outline-offset: 2px; }
 body.cally-still #cally-stage *, body.cally-still .cally-title { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { #cally-stage * { animation: none !important; } }
+#cally-stage .cally-moves { position: absolute; left: 1rem; bottom: 1rem; width: auto; color: var(--cally-text); background: var(--cally-ink); }
+#cally-help { position: fixed; z-index: 10000; display: flex; flex-direction: column; gap: 4px; width: 17em; padding: 8px; border-radius: 14px;
+  font-size: calc(13px * var(--cally-scale)); color: var(--cally-text); background: var(--cally-ink); border: 1px solid var(--cally-accent); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+#cally-help button { height: auto; min-height: 0; justify-content: flex-start; text-align: left; white-space: normal; color: var(--cally-text); background: transparent; }
+#cally-help code { background: none; color: inherit; border: 0; }
+.cally-controls details > label, .cally-controls details > button { margin-top: 6px; }
+.cally-controls summary { cursor: pointer; }
+.cally-controls .cally-row, .cally-list li { display: flex; gap: 4px; align-items: center; }
+.cally-row button, .cally-list button { flex: none; width: 2.2em; }
+.cally-list { list-style: none; margin: 0; padding: 0; }
+.cally-list li span { flex: 1; }
+.cally-list li.revealed span { color: var(--color-text-secondary, inherit); font-style: italic; }
+.cally-form { display: flex; flex-direction: column; gap: 6px; }
+.cally-form label { display: flex; flex-direction: column; }
+.style-zones .cally-portrait { width: calc(7.5em * var(--s, 1)); min-width: 6em; }
+.style-zones .cally-face img { height: calc(10em * var(--s, 1)); }
+.zone .row { gap: .6em; }

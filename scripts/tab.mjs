@@ -1,5 +1,7 @@
 import { M, SILHOUETTE, t, esc, get, theatre, setTheatre, picker, matchFile } from "./common.mjs";
 import { render, currentScene, sceneBackground, addToCast, view, zonesOf, setState, partyActors } from "./stage.mjs";
+import { defaultZones } from "./zones.mjs";
+import { storyHtml, storyAction, addSecret, setFrontStep } from "./story.mjs";
 
 export async function createPlace(name, activate = false) {
   const backdrop = await matchFile(get("backdropFolder"), name);
@@ -43,7 +45,7 @@ async function addTracker(type, name, number) {
 }
 
 async function capture(line) {
-  const match = line.match(/^\s*(npc|pnj|place|lugar|local|clock|rel[oó]gio|counter|contador|complication|complica[cç][aã]o)\s*:\s*([^,]+?)\s*(?:,\s*(.*))?$/i);
+  const match = line.match(/^\s*(npc|pnj|place|lugar|local|clock|rel[oó]gio|counter|contador|complication|complica[cç][aã]o|clue|pista|secret|segredo)\s*:\s*([^,]+?)\s*(?:,\s*(.*))?$/i);
   if (!match) { ui.notifications.warn(t("CaptureHelp")); return false; }
   const [, kind, name, text = ""] = match;
   try {
@@ -55,6 +57,8 @@ async function capture(line) {
       if (!theatre(scene).enabled) { ui.notifications.warn(t("NeedTheatre")); return false; }
       if (is("clock|rel[oó]gio")) await addTracker("clock", name, text);
       else if (is("counter|contador")) await addTracker("counter", name, text);
+      else if (is("clue|pista")) await addSecret(scene, "clue", [name, text].filter(Boolean).join(", "));
+      else if (is("secret|segredo")) await addSecret(scene, "secret", [name, text].filter(Boolean).join(", "));
       else await setTheatre(scene, { tags: [...(theatre(scene).tags ?? []), [name, text].filter(Boolean).join(", ")] });
     }
   } catch (err) {
@@ -82,15 +86,38 @@ function controls() {
     <button type="button" data-do="backdrop"><i class="fa-solid fa-image"></i> ${esc(t("Backdrop"))}</button>
     <label>${esc(t("Tags"))}<input type="text" name="tags" value="${esc((data.tags ?? []).join(", "))}"></label>
     <label>${esc(t("Style"))}<select name="style">${[["", t("Default")], ["novel", t("Novel")], ["cards", t("Cards")], ["free", t("Free")], ["zones", t("Zones")]].map(([v, l]) => option(v, l, data.style ?? "")).join("")}</select></label>
-    <label>${esc(t("ZoneList"))}<input type="text" name="zones" value="${esc(zonesOf(data).join(", "))}"></label>
+    <label>${esc(t("ZoneList"))}<input type="text" name="zones" value="${esc((data.zones ?? []).join(", "))}" placeholder="${esc(defaultZones().join(", "))}"></label>
     <button type="button" data-do="clearActed"><i class="fa-solid fa-eraser"></i> ${esc(t("ClearActed"))}</button>
-    <p class="hint">${esc(t("CaptureHelp"))}</p>
     <label>${esc(t("Ambience"))}<select name="playlist">${option("", "—", scene.playlist?.id ?? "")}${game.playlists.map(p => option(p.id, p.name, scene.playlist?.id ?? "")).join("")}</select></label>
     ${scene.active ? "" : `<button type="button" data-do="activate"><i class="fa-solid fa-play"></i> ${esc(t("Activate"))}</button>`}
     <p class="hint">${esc(t("DropHint"))}</p>`}
     <button type="button" data-do="grid" aria-pressed="${view.forceGrid}"><i class="fa-solid fa-border-all"></i> ${esc(t(view.forceGrid ? "BackToTheatre" : "ShowCanvas"))}</button>`;
+  body.insertAdjacentHTML("beforeend", storyHtml(data));
   return body;
 }
+
+/* Floating cheat sheet shown while the quick capture box has focus. */
+const HELP = [["npc: ", "HelpNpc"], ["place: ", "HelpPlace"], ["clock: ", "HelpClock"], ["counter: ", "HelpCounter"],
+  ["complication: ", "HelpComplication"], ["clue: ", "HelpClue"], ["secret: ", "HelpSecret"]];
+
+function showHelp(field) {
+  hideHelp();
+  const pane = document.createElement("div");
+  pane.id = "cally-help";
+  pane.innerHTML = HELP.map(([prefix, key]) => `<button type="button" data-prefix="${game.i18n.lang === "pt-BR" ? `${t(key).split(":")[0]}: ` : prefix}"><code>${esc(t(key))}</code></button>`).join("");
+  document.body.append(pane);
+  const box = field.getBoundingClientRect();
+  const left = box.left - pane.offsetWidth - 10;
+  pane.style.left = `${left > 0 ? left : box.right + 10}px`;
+  pane.style.top = `${Math.max(8, Math.min(box.top, window.innerHeight - pane.offsetHeight - 8))}px`;
+  pane.addEventListener("mousedown", event => event.preventDefault()); // keep the box focused
+  pane.addEventListener("click", event => {
+    const prefix = event.target.closest("[data-prefix]")?.dataset.prefix;
+    if (prefix) field.value = prefix + field.value.replace(/^\s*[^:]*:\s*/, "");
+  });
+}
+
+const hideHelp = () => document.getElementById("cally-help")?.remove();
 
 const { AbstractSidebarTab } = foundry.applications.sidebar;
 
@@ -102,9 +129,17 @@ export class CallyTab extends AbstractSidebarTab {
   async _renderHTML() { return controls(); }
 
   _replaceHTML(result, content) {
-    // Keep what the GM is typing when the world updates underneath them
-    if (content.contains(document.activeElement) && document.activeElement.matches("input[type=text], select")) return;
+    // Redraw without losing open sections, scroll position or what is being typed
+    for (const open of content.querySelectorAll("details[open]")) result.querySelector(`details[data-key="${open.dataset.key}"]`)?.setAttribute("open", "");
+    const scroll = content.querySelector(".cally-controls")?.scrollTop ?? 0;
+    const active = content.contains(document.activeElement) && document.activeElement.matches("input[type=text]") ? document.activeElement : null;
+    const typed = active && { name: active.name, value: active.value };
     content.replaceChildren(result);
+    result.scrollTop = scroll;
+    if (typed) {
+      const field = result.querySelector(`[name="${typed.name}"]`);
+      if (field) { field.value = typed.value; field.focus(); }
+    }
   }
 
   _onActivate() {
@@ -114,6 +149,8 @@ export class CallyTab extends AbstractSidebarTab {
 
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
+    this.element.addEventListener("focusin", ({ target }) => { if (target.name === "capture") showHelp(target); });
+    this.element.addEventListener("focusout", ({ target }) => { if (target.name === "capture") hideHelp(); });
     this.element.addEventListener("keydown", async event => {
     const input = event.target;
     if (event.key !== "Enter" || input.name !== "capture") return;
@@ -124,7 +161,8 @@ export class CallyTab extends AbstractSidebarTab {
   });
   this.element.addEventListener("change", async ({ target }) => {
     const scene = currentScene();
-    if (target.name === "enabled") await setTheatre(scene, { enabled: target.checked });
+    if (target.dataset.front) await setFrontStep(target.dataset.front, Number(target.dataset.step) + (target.checked ? 1 : 0));
+    else if (target.name === "enabled") await setTheatre(scene, { enabled: target.checked });
     else if (target.name === "useSceneBackground") await setTheatre(scene, { useSceneBackground: target.checked });
     else if (target.name === "tags") await setTheatre(scene, { tags: target.value.split(",").map(s => s.trim()).filter(Boolean) });
     else if (target.name === "zones") await setTheatre(scene, { zones: target.value.split(",").map(s => s.trim()).filter(Boolean) });
@@ -135,7 +173,8 @@ export class CallyTab extends AbstractSidebarTab {
     refreshTab();
   });
   this.element.addEventListener("click", async event => {
-    const action = event.target.closest("[data-do]")?.dataset.do;
+    const { do: action, id } = event.target.closest("[data-do]")?.dataset ?? {};
+    if (!action) return;
     const scene = currentScene();
     if (action === "activate") await scene.activate();
     else if (action === "grid") toggleGrid();
@@ -153,6 +192,7 @@ export class CallyTab extends AbstractSidebarTab {
       });
       if (name) await createPlace(name);
     }
+    else await storyAction(action, id, scene);
   });
   }
 }

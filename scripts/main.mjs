@@ -1,4 +1,5 @@
 import { M } from "./common.mjs";
+import { ZoneConfig } from "./zones.mjs";
 import { render, flipPortrait } from "./stage.mjs";
 import { CallyTab, refreshTab, toggleGrid } from "./tab.mjs";
 
@@ -22,12 +23,28 @@ function flipTokens() {
   return mine.length > 0;
 }
 
+/* GM-only sidebar tab, placed just before Settings. Must run during init, before Foundry builds its interface. */
+function registerSidebarTab() {
+  const { Sidebar } = foundry.applications.sidebar;
+  const settings = Sidebar.TABS.settings;
+  delete Sidebar.TABS.settings;
+  Sidebar.TABS.cally = { tooltip: "CALLY.Panel", icon: "fa-solid fa-masks-theater", gmOnly: true };
+  if (settings) Sidebar.TABS.settings = settings;
+  CONFIG.ui.cally = CallyTab;
+}
+
 Hooks.once("init", () => {
+  registerSidebarTab();
   const register = (key, data, name) => game.settings.register(M, key, {
     scope: "world", config: true, ...(name ? { name: `CALLY.Setting.${name}`, hint: `CALLY.Setting.${name}Hint` } : {}), ...data });
   const changed = () => { applyAccessibility(); refresh(); };
   register("displayStyle", { type: String, default: "novel", choices: { novel: "CALLY.Novel", cards: "CALLY.Cards", free: "CALLY.Free", zones: "CALLY.Zones" }, onChange: refresh }, "Style");
   register("tracking", { type: String, default: "none", choices: { none: "CALLY.TrackNone", spotlight: "CALLY.Spotlight", acted: "CALLY.Acted", both: "CALLY.TrackBoth" }, onChange: refresh }, "Tracking");
+  register("zoneNames", { config: false, type: Array, default: [], onChange: refresh });
+  register("fronts", { config: false, type: Array, default: [], onChange: refresh });
+  register("moves", { config: false, type: Array, default: [], onChange: refresh });
+  game.settings.registerMenu(M, "zonesMenu", { name: "CALLY.Zones", hint: "CALLY.ZonesHint", label: "CALLY.ZonesButton",
+    icon: "fa-solid fa-layer-group", type: ZoneConfig, restricted: true });
   register("portraitFolder", { type: String, default: "", filePicker: "folder" }, "Portraits");
   register("backdropFolder", { type: String, default: "", filePicker: "folder" }, "Backdrops");
   register("summaryFields", { type: String, default: "", onChange: refresh }, "Summary");
@@ -53,14 +70,6 @@ Hooks.once("setup", () => {
   for (const type of Actor.TYPES) if (type !== "base") choices[type] = CONFIG.Actor.typeLabels?.[type] ?? type;
   game.settings.register(M, "actorType", { scope: "world", config: true, type: String, default: "", choices,
     name: "CALLY.Setting.ActorType", hint: "CALLY.Setting.ActorTypeHint" });
-
-  // GM-only sidebar tab, placed just before Settings
-  const { Sidebar } = foundry.applications.sidebar;
-  const settings = Sidebar.TABS.settings;
-  delete Sidebar.TABS.settings;
-  Sidebar.TABS.cally = { tooltip: "CALLY.Panel", icon: "fa-solid fa-masks-theater", gmOnly: true };
-  Sidebar.TABS.settings = settings;
-  CONFIG.ui.cally = CallyTab;
 });
 
 Hooks.once("ready", () => { applyAccessibility(); refresh(); });

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+- Fixed: the Director sidebar tab did not appear.
+
+## 0.5.0
+- Added: floating help for quick capture.
+- Added: zone settings, and smooth movement between zones.
+- Added: fronts, threats, moves, secrets and clues.
+- Changed: smaller resize and spin handles; the step buttons for size and angle are gone.
+
 ## 0.4.0
 - Added: drag to resize and spin portraits.
 - Added: F key to flip portraits and map tokens.
