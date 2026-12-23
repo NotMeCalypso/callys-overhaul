@@ -1,4 +1,4 @@
-# Features (0.5.1)
+# Features (0.5.2)
 
 - Theatre scenes: real Foundry scenes with the canvas hidden; grid scenes work as usual
 - GM override between theatre and canvas (Director tab button or Shift+T, on your screen only)

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2
+- Fixed: the Director tab was missing with systems that use their own sidebar, such as Daggerheart.
+
 ## 0.5.1
 - Fixed: the Director sidebar tab did not appear.
 

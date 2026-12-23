@@ -23,14 +23,19 @@ function flipTokens() {
   return mine.length > 0;
 }
 
-/* GM-only sidebar tab, placed just before Settings. Must run during init, before Foundry builds its interface. */
+/*
+ * GM-only sidebar tab, placed just before Settings. Some systems (Daggerheart, for one) swap in their own
+ * sidebar class with its own copy of the tab list, so add to the list of whichever sidebar is in use.
+ */
 function registerSidebarTab() {
-  const { Sidebar } = foundry.applications.sidebar;
-  const settings = Sidebar.TABS.settings;
-  delete Sidebar.TABS.settings;
-  Sidebar.TABS.cally = { tooltip: "CALLY.Panel", icon: "fa-solid fa-masks-theater", gmOnly: true };
-  if (settings) Sidebar.TABS.settings = settings;
   CONFIG.ui.cally = CallyTab;
+  for (const tabs of new Set([foundry.applications.sidebar.Sidebar.TABS, CONFIG.ui.sidebar?.TABS])) {
+    if (!tabs || tabs.cally) continue;
+    const settings = tabs.settings;
+    delete tabs.settings;
+    tabs.cally = { tooltip: "CALLY.Panel", icon: "fa-solid fa-masks-theater", gmOnly: true };
+    if (settings) tabs.settings = settings;
+  }
 }
 
 Hooks.once("init", () => {
@@ -66,6 +71,7 @@ Hooks.once("init", () => {
 
 // Runs after init so every system and module actor type is known
 Hooks.once("setup", () => {
+  registerSidebarTab();
   const choices = { "": "CALLY.Auto" };
   for (const type of Actor.TYPES) if (type !== "base") choices[type] = CONFIG.Actor.typeLabels?.[type] ?? type;
   game.settings.register(M, "actorType", { scope: "world", config: true, type: String, default: "", choices,
