@@ -11,14 +11,14 @@ export const picker = () => foundry.applications.apps.FilePicker.implementation;
 const words = s => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2);
 
 /** Best filename match for the text inside a folder (up to two levels of subfolders), or null. */
-export async function matchFile(folder, text) {
+export async function matchFile(folder, text, pattern = /\.(png|jpe?g|webp|avif|gif|svg|webm|mp4)$/i) {
   if (!folder) return null;
   const want = new Set(words(text));
   let best = null, score = 0;
   async function walk(path, depth) {
     const result = await picker().browse("data", path);
     for (const file of result.files) {
-      if (!/\.(png|jpe?g|webp|avif|gif|svg|webm|mp4)$/i.test(file)) continue;
+      if (!pattern.test(file)) continue;
       const n = words(decodeURIComponent(file.split("/").pop()).replace(/\.\w+$/, "")).filter(w => want.has(w)).length;
       if (n > score) [best, score] = [file, n];
     }

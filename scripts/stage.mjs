@@ -1,6 +1,9 @@
 import { M, SILHOUETTE, t, esc, get, theatre, setTheatre } from "./common.mjs";
 import { defaultZones } from "./zones.mjs";
 import { openPlayerMoves } from "./story.mjs";
+import { openHandout, dropHandout } from "./handouts.mjs";
+import { linkedActors, mySheets, chooseSheet } from "./sheets.mjs";
+import { propsHtml, propAction, propDrag, propStep } from "./props.mjs";
 
 let stage, shownScene, shownSrc;
 const pending = new Map(); // wheel changes waiting to be saved
@@ -10,7 +13,7 @@ export const zonesOf = data => data.zones?.length ? data.zones : defaultZones();
 const zoneOf = (state, zones) => Math.min(zones.length - 1, Math.max(0, state.zi ?? zones.indexOf(state.zone)));
 const stillMotion = () => get("reducedMotion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const slide = (element, dx, dy) => element.animate({ translate: [`${dx}px ${dy}px`, "0px 0px"] }, { duration: 450, easing: "cubic-bezier(.22, .8, .3, 1)" });
-export const partyActors = () => [...new Set(game.users.filter(u => !u.isGM && u.character).map(u => u.character))];
+export const partyActors = () => [...new Set([...game.users.filter(u => !u.isGM && u.character).map(u => u.character), ...linkedActors()])];
 
 export function sceneBackground(scene) {
   const level = canvas?.scene === scene ? canvas.level : scene?.initialLevel;
@@ -19,9 +22,9 @@ export function sceneBackground(scene) {
 
 /* Portrait state: party members keep it on their own actor (so players can change it), NPCs on the scene cast. */
 const entryOf = (scene, id) => (theatre(scene).cast ?? []).find(c => c.actorId === id);
-const stateOf = (scene, actor) => partyActors().includes(actor)
+export const stateOf = (scene, actor) => partyActors().includes(actor)
   ? actor.getFlag(M, `pos.${scene.id}`) ?? {} : entryOf(scene, actor.id) ?? {};
-const canControl = actor => game.user.isGM || (partyActors().includes(actor) && actor.isOwner);
+export const canControl = actor => game.user.isGM || (partyActors().includes(actor) && actor.isOwner);
 
 export async function setState(scene, actor, changes) {
   if (!canControl(actor)) return;
@@ -34,7 +37,7 @@ const sized = v => Math.round(Math.min(2.5, Math.max(0.5, v)) * 100) / 100;
 const spun = v => ((v % 360) + 360) % 360;
 const look = s => `--s:${Number(s.scale) || 1};--r:${Number(s.rot) || 0}deg;--f:${s.flip ? -1 : 1}`;
 
-const button = (action, icon, label, pressed) =>
+export const button = (action, icon, label, pressed) =>
   `<button type="button" data-do="${action}" aria-label="${esc(t(label))}" data-tooltip="${esc(t(label))}" ${pressed === undefined ? "" : `aria-pressed="${!!pressed}"`}><i class="fa-solid ${icon}"></i></button>`;
 
 const handle = (kind, icon, label) =>
@@ -47,6 +50,8 @@ function onHandleKey(event) {
   if (!grip || !step) return;
   event.preventDefault();
   event.stopPropagation();
+  const prop = grip.closest("[data-prop]");
+  if (prop) return void propStep(prop.dataset.prop, grip.dataset.handle, step);
   const scene = currentScene();
   const actor = game.actors.get(grip.closest("[data-actor]").dataset.actor);
   const s = stateOf(scene, actor);
@@ -92,6 +97,8 @@ function dragHandle(event, grip) {
 /* Flip the portrait under the pointer, or else the focused one. */
 export function flipPortrait() {
   if (!stage || stage.hidden) return false;
+  const prop = stage.querySelector("[data-prop]:hover") ?? document.activeElement?.closest("#cally-stage [data-prop]");
+  if (prop && game.user.isGM) { propAction("flip", prop.dataset.prop); return true; }
   const figure = stage.querySelector("[data-actor]:hover") ?? document.activeElement?.closest("#cally-stage [data-actor]");
   const actor = figure && game.actors.get(figure.dataset.actor);
   if (!actor || !canControl(actor)) return false;
@@ -115,7 +122,7 @@ function ensureStage() {
   return stage;
 }
 
-function summary(actor) {
+export function summary(actor) {
   return get("summaryFields").split(";").slice(0, 3).map(pair => {
     const [label, path] = pair.split("=").map(s => s?.trim());
     const value = path ? foundry.utils.getProperty(actor, path) : undefined;
@@ -193,7 +200,7 @@ export function render() {
   const people = [];
   (data.cast ?? []).forEach((entry, index) => {
     const actor = game.actors.get(entry.actorId);
-    if (actor && (game.user.isGM || !entry.hidden)) people.push({ actor, pc: false, index });
+    if (actor && !partyActors().includes(actor) && (game.user.isGM || !entry.hidden)) people.push({ actor, pc: false, index });
   });
   partyActors().forEach((actor, index) => people.push({ actor, pc: true, index }));
   const draw = p => portrait(p.actor, scene, { ...p, style, zones });
@@ -206,17 +213,23 @@ export function render() {
 
   // Keep keyboard focus on the same control after redrawing
   const focused = stage.contains(document.activeElement) ? document.activeElement : null;
-  const key = focused?.closest("[data-actor], [data-tracker]");
-  const selector = key && `[${key.dataset.actor ? "data-actor" : "data-tracker"}="${key.dataset.actor ?? key.dataset.tracker}"] ${focused.dataset.handle ? `[data-handle="${focused.dataset.handle}"]` : `[data-do="${focused.dataset.do}"]`}`;
+  const key = focused?.closest("[data-actor], [data-tracker], [data-prop]");
+  const attr = key && ["actor", "tracker", "prop"].find(a => key.dataset[a]);
+  const selector = key && `[data-${attr}="${key.dataset[attr]}"] ${focused.dataset.handle ? `[data-handle="${focused.dataset.handle}"]` : `[data-do="${focused.dataset.do}"]`}`;
   // Remember where everyone stood so they can glide to their new places
   const spots = () => [...stage.querySelectorAll(".cally-content [data-actor]")];
   const before = new Map(scene.id === shownScene ? spots().map(f => [f.dataset.actor, f.getBoundingClientRect()]) : []);
   const clues = (data.secrets ?? []).filter(s => s.revealed).map(s => `<li>${esc(s.text)}</li>`).join("");
-  const moves = get("moves").some(m => m.who === "player")
-    ? `<button type="button" class="cally-moves" data-do="moves"><i class="fa-solid fa-dice"></i> ${esc(t("Moves"))}</button>` : "";
+  const handouts = (data.handouts ?? []).filter(h => h.revealed)
+    .map(h => `<li class="cally-chip"><button type="button" data-do="handout" data-id="${esc(h.id)}"><i class="fa-solid fa-scroll"></i> ${esc(h.name)}</button></li>`).join("");
+  const playerMoves = get("moves").some(m => m.who === "player")
+    ? `<button type="button" data-do="moves"><i class="fa-solid fa-dice"></i> ${esc(t("Moves"))}</button>` : "";
+  const sheets = mySheets().length
+    ? `<button type="button" data-do="sheets"><i class="fa-solid fa-file-lines"></i> ${esc(t("Sheets"))}</button>` : "";
+  const moves = `<div class="cally-moves">${playerMoves}${sheets}</div>`;
   stage.querySelector(".cally-content").innerHTML = `
-    <header><h1>${esc(title)}</h1><ul>${(data.tags ?? []).map(tag => `<li>${esc(tag)}</li>`).join("")}</ul><ul>${trackers}</ul><ul>${clues}</ul></header>
-    <div class="cally-cast style-${style}">${cast}</div>${moves}`;
+    <header><h1>${esc(title)}</h1><ul>${(data.tags ?? []).map(tag => `<li>${esc(tag)}</li>`).join("")}</ul><ul>${trackers}</ul><ul>${clues}</ul><ul>${handouts}</ul></header>
+    <div class="cally-cast style-${style}">${cast}</div><div class="cally-props">${propsHtml(scene)}</div>${moves}`;
   if (!stillMotion()) for (const figure of spots()) {
     const old = before.get(figure.dataset.actor);
     if (!old) continue;
@@ -247,6 +260,7 @@ async function onDrop(event) {
   if (!game.user.isGM) return;
   let data;
   try { data = JSON.parse(event.dataTransfer.getData("text/plain")); } catch { return; }
+  if (["JournalEntry", "JournalEntryPage"].includes(data.type)) return dropHandout(currentScene(), data);
   if (data.type !== "Actor") return;
   let actor = await fromUuid(data.uuid);
   if (actor?.pack) actor = await Actor.create(game.actors.fromCompendium(actor));
@@ -271,8 +285,12 @@ async function onClick(event) {
   const scene = currentScene();
   const action = target.dataset.do;
   if (action === "moves") return openPlayerMoves();
+  if (action === "sheets") return chooseSheet();
+  if (action === "handout") return openHandout(scene, target.dataset.id);
   const tracker = target.closest("[data-tracker]");
   if (tracker) return onTracker(scene, tracker.dataset.tracker, action);
+  const prop = target.closest("[data-prop]");
+  if (prop) return propAction(action, prop.dataset.prop);
   const figure = target.closest("[data-actor]");
   if (figure.dataset.dragged) return void delete figure.dataset.dragged;
   const actor = game.actors.get(figure.dataset.actor);
@@ -326,6 +344,7 @@ function onWheel(event) {
 }
 
 function onDragPortrait(event) {
+  if (event.target.closest("[data-prop]")) return propDrag(event);
   const grip = event.target.closest("[data-handle]");
   if (grip && event.button === 0) return dragHandle(event, grip);
   const figure = event.target.closest(".movable");

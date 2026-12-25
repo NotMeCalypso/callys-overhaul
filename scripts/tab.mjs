@@ -1,21 +1,27 @@
 import { M, SILHOUETTE, t, esc, get, theatre, setTheatre, picker, matchFile } from "./common.mjs";
 import { render, currentScene, sceneBackground, addToCast, view, zonesOf, setState, partyActors } from "./stage.mjs";
 import { defaultZones } from "./zones.mjs";
+import { handoutsHtml, handoutAction } from "./handouts.mjs";
+import { sheetsHtml, sheetAction } from "./sheets.mjs";
+import { openLibrary } from "./library.mjs";
+import { sceneWithBackdrop, setBackdrop, thumbnail } from "./backdrop.mjs";
+import { requestRoll } from "./rolls.mjs";
 import { storyHtml, storyAction, addSecret, setFrontStep } from "./story.mjs";
 
-export async function createPlace(name, activate = false) {
-  const backdrop = await matchFile(get("backdropFolder"), name);
+export async function createPlace(name, activate = false, src) {
+  const backdrop = src ?? await matchFile(get("backdropFolder"), name);
   const scene = await Scene.create({
-    name, navigation: true,
-    flags: { [M]: { theatre: { enabled: true, backdrop: backdrop ?? "", tags: [], cast: [] } } }
+    name, navigation: true, ...await sceneWithBackdrop(backdrop),
+    flags: { [M]: { theatre: { enabled: true, backdrop: backdrop ?? "", useSceneBackground: !!backdrop, tags: [], cast: [] } } }
   });
+  if (backdrop) await thumbnail(scene);
   if (activate) await scene.activate();
   return scene;
 }
 
 const TEXT_PATHS = ["system.description.value", "system.description", "system.details.biography.value", "system.biography.value", "system.biography"];
 
-function actorType() {
+export function actorType() {
   const types = Actor.TYPES.filter(type => type !== "base");
   const chosen = get("actorType");
   if (types.includes(chosen)) return chosen;
@@ -23,17 +29,36 @@ function actorType() {
   return types[0] ?? "base";
 }
 
-async function createNpc(name, text) {
-  const img = await matchFile(get("portraitFolder"), `${name} ${text}`) ?? SILHOUETTE;
-  const actor = await Actor.create({ name, type: actorType(), img, prototypeToken: { texture: { src: img } } });
-  if (text) {
-    const content = `<p>${esc(text)}</p>`;
-    const data = actor.toObject();
-    const path = TEXT_PATHS.find(p => typeof foundry.utils.getProperty(data, p) === "string");
-    if (path) await actor.update({ [path]: content });
-    else await JournalEntry.create({ name, pages: [{ name, type: "text", text: { content } }] });
+/* Each step is named, so a failure says where it happened. */
+async function attempt(step, name, action) {
+  try { return await action(); }
+  catch (err) {
+    console.error(`${M} | quick capture failed at "${step}"`, err);
+    ui.notifications.error(`${t("CreateFailed", { name })} [${step}] ${err.message}`, { permanent: true, escape: true });
+    return null;
   }
-  if (theatre(currentScene()).enabled) await addToCast(actor);
+}
+
+async function createNpc(name, text) {
+  // Actor portraits must be still images, unlike backdrops
+  const img = await matchFile(get("portraitFolder"), `${name} ${text}`, /\.(png|jpe?g|webp|avif|gif|svg)$/i) ?? SILHOUETTE;
+  const type = actorType();
+  const content = text ? `<p>${esc(text)}</p>` : "";
+  const data = { name, type, img, prototypeToken: { texture: { src: img } } };
+
+  // Write the description as part of creation when the type has a field for it
+  let path;
+  if (content) await attempt("fields", name, () => {
+    const blank = new Actor.implementation({ name, type }).toObject();
+    path = TEXT_PATHS.find(p => typeof foundry.utils.getProperty(blank, p) === "string");
+    if (path) foundry.utils.setProperty(data, path, content);
+  });
+
+  const actor = await attempt(`create ${type}`, name, () => Actor.create(data));
+  if (!actor) return false;
+  if (content && !path) await attempt("journal", name, () => JournalEntry.create({ name, pages: [{ name, type: "text", text: { content } }] }));
+  if (theatre(currentScene()).enabled) await attempt("cast", name, () => addToCast(actor));
+  return true;
 }
 
 async function addTracker(type, name, number) {
@@ -50,7 +75,7 @@ async function capture(line) {
   const [, kind, name, text = ""] = match;
   try {
     const is = pattern => new RegExp(`^(${pattern})$`, "i").test(kind);
-    if (is("npc|pnj")) await createNpc(name, text);
+    if (is("npc|pnj")) { if (!await createNpc(name, text)) return false; }
     else if (is("place|lugar|local")) await createPlace(name);
     else {
       const scene = currentScene();
@@ -78,6 +103,7 @@ function controls() {
   const option = (value, label, chosen) => `<option value="${esc(value)}" ${value === chosen ? "selected" : ""}>${esc(label)}</option>`;
   body.innerHTML = `
     <input type="text" name="capture" placeholder="${esc(t("CapturePlaceholder"))}" aria-label="${esc(t("Capture"))}">
+    <button type="button" data-do="library"><i class="fa-solid fa-images"></i> ${esc(t("Library"))}</button>
     <button type="button" data-do="new"><i class="fa-solid fa-plus"></i> ${esc(t("NewScene"))}</button>
     ${!scene ? "" : `<label class="check"><input type="checkbox" name="enabled" ${data.enabled ? "checked" : ""}> ${esc(t("TheatreScene"))}</label>`}
     ${!data.enabled ? "" : `
@@ -92,7 +118,8 @@ function controls() {
     ${scene.active ? "" : `<button type="button" data-do="activate"><i class="fa-solid fa-play"></i> ${esc(t("Activate"))}</button>`}
     <p class="hint">${esc(t("DropHint"))}</p>`}
     <button type="button" data-do="grid" aria-pressed="${view.forceGrid}"><i class="fa-solid fa-border-all"></i> ${esc(t(view.forceGrid ? "BackToTheatre" : "ShowCanvas"))}</button>`;
-  body.insertAdjacentHTML("beforeend", storyHtml(data));
+  body.insertAdjacentHTML("beforeend", `<button type="button" data-do="askRoll"><i class="fa-solid fa-dice"></i> ${esc(t("AskRoll"))}</button>`
+    + (data.enabled ? handoutsHtml(scene) : "") + sheetsHtml() + storyHtml(data));
   return body;
 }
 
@@ -178,11 +205,15 @@ export class CallyTab extends AbstractSidebarTab {
     const scene = currentScene();
     if (action === "activate") await scene.activate();
     else if (action === "grid") toggleGrid();
+    else if (action === "library") openLibrary();
+    else if (action === "askRoll") await requestRoll();
+    else if (action.startsWith("sheet")) await sheetAction(action, id);
+    else if (action.startsWith("handout")) await handoutAction(action, id, scene);
     else if (action === "clearActed") {
       await setTheatre(scene, { cast: (theatre(scene).cast ?? []).map(c => ({ ...c, acted: false })) });
       for (const actor of partyActors()) await setState(scene, actor, { acted: false });
     }
-    else if (action === "backdrop") new (picker())({ type: "imagevideo", current: theatre(scene).backdrop, callback: path => setTheatre(scene, { backdrop: path, useSceneBackground: false }) }).render(true);
+    else if (action === "backdrop") new (picker())({ type: "imagevideo", current: theatre(scene).backdrop, callback: path => setBackdrop(scene, path) }).render(true);
     else if (action === "new") {
       const name = await foundry.applications.api.DialogV2.prompt({
         window: { title: t("NewScene") },

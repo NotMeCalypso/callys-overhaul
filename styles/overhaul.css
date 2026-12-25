@@ -69,7 +69,8 @@ body.cally-theatre #board, body.cally-theatre #scene-controls, body.cally-theatr
 #cally-stage :focus-visible, .cally-tab :focus-visible { outline: 3px solid var(--cally-accent); outline-offset: 2px; }
 body.cally-still #cally-stage *, body.cally-still .cally-title { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { #cally-stage * { animation: none !important; } }
-#cally-stage .cally-moves { position: absolute; left: 1rem; bottom: 1rem; width: auto; color: var(--cally-text); background: var(--cally-ink); }
+#cally-stage .cally-moves { position: absolute; left: 1rem; bottom: 1rem; display: flex; gap: 6px; }
+#cally-stage .cally-moves button { width: auto; color: var(--cally-text); background: var(--cally-ink); }
 #cally-help { position: fixed; z-index: 10000; display: flex; flex-direction: column; gap: 4px; width: 17em; padding: 8px; border-radius: 14px;
   font-size: calc(13px * var(--cally-scale)); color: var(--cally-text); background: var(--cally-ink); border: 1px solid var(--cally-accent); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
 #cally-help button { height: auto; min-height: 0; justify-content: flex-start; text-align: left; white-space: normal; color: var(--cally-text); background: transparent; }
@@ -86,3 +87,70 @@ body.cally-still #cally-stage *, body.cally-still .cally-title { animation: none
 .style-zones .cally-portrait { width: calc(7.5em * var(--s, 1)); min-width: 6em; }
 .style-zones .cally-face img { height: calc(10em * var(--s, 1)); }
 .zone .row { gap: .6em; }
+
+#cally-stage .cally-content li.cally-chip button { width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.cally-handout { max-height: 70vh; overflow-y: auto; }
+.cally-handout img { max-width: 100%; }
+.cally-form .cally-check { flex-direction: row; align-items: center; gap: 6px; }
+.cally-outcome { margin-top: 4px; padding: 3px 8px; border-radius: 8px; text-align: center; font-weight: bold; color: #15122a; }
+.cally-outcome.miss { background: #ff9b9b; }
+.cally-outcome.partial { background: #ffc27a; }
+.cally-outcome.success { background: #8ff0e0; }
+
+/* Freeform sheets. Paper stays light in every theme so ink stays readable. */
+.cally-sheet-app .window-content { padding: 6px; overflow: hidden; }
+.cally-sheet-root { display: flex; flex-direction: column; gap: 6px; height: 100%; }
+.cally-sheet-root .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cally-sheet-root .bar .grow { flex: 1; }
+.cally-sheet-root .bar button { width: 2.2em; flex: none; }
+.cally-sheet-root .bar button[aria-pressed="true"] { outline: 2px solid var(--cally-accent); }
+.cally-sheet-root .bar .swatch { width: 1.5em; height: 1.5em; min-height: 0; border-radius: 50%; }
+.cally-sheet-root .bar select { width: auto; max-width: 14em; }
+.cally-sheet-root .who { display: inline-flex; align-items: center; gap: 4px; }
+.cally-sheet-root .who img { width: 2em; height: 2em; object-fit: cover; border: 0; border-radius: 50%; }
+.cally-sheet-root .scroll { flex: 1; overflow: auto; }
+.cally-sheet-root .page { position: relative; container-type: inline-size; user-select: none; color: #15122a; background: #fff; }
+.cally-sheet-root .page > img { display: block; width: 100%; border: 0; }
+.cally-sheet-root svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cally-sheet-root polyline { fill: none; stroke-width: 2.5px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.cally-sheet-root polyline.highlight { stroke-width: 16px; opacity: .3; }
+.cally-sheet-root .field { position: absolute; display: flex; gap: .3cqw; }
+.cally-sheet-root .field input, .cally-sheet-root .field button:not(.remove), .cally-sheet-root .note { width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0 .3cqw; color: #15122a; font-size: 1.8cqw; line-height: 1; background: rgba(90, 120, 255, .08); border: 1px solid rgba(40, 60, 160, .25); border-radius: 3px; }
+.cally-sheet-root .field.circle button { background: none; border-color: rgba(40, 60, 160, .2); border-radius: 50%; }
+.cally-sheet-root .field.circle button[aria-pressed="true"] { border: 3px solid #b3202a; }
+.cally-sheet-root .field.track button[aria-pressed="true"] { background: #15122a; }
+.cally-sheet-root .field.roll button { background: #8ff0e0; }
+.cally-sheet-root .note { position: absolute; width: auto; height: auto; min-width: 2em; background: transparent; border-color: transparent; }
+.cally-sheet-root .note:focus { background: #fff; border-color: #1d2a6b; }
+.cally-sheet-root .mode-type { cursor: text; }
+.cally-sheet-root .mode-draw, .cally-sheet-root .mode-highlight { cursor: crosshair; touch-action: none; }
+.cally-sheet-root :is(.mode-draw, .mode-highlight) :is(.field, .note) { pointer-events: none; }
+.cally-sheet-root .mode-layout { cursor: crosshair; }
+.cally-sheet-root .mode-layout .field { outline: 2px dashed #5a3fd0; cursor: move; }
+.cally-sheet-root .mode-layout .field > :not(.remove) { pointer-events: none; }
+.cally-sheet-root .field .remove { position: absolute; top: -9px; right: -9px; width: 18px; height: 18px; min-height: 0; padding: 0; line-height: 1; border-radius: 50%; }
+
+/* Backdrop library */
+.cally-library .window-content { padding: 8px; overflow: hidden; }
+.cally-lib { display: flex; flex-direction: column; gap: 6px; height: 100%; }
+.cally-lib .bar { display: flex; gap: 6px; }
+.cally-lib .bar input { flex: 1; }
+.cally-lib .bar select { max-width: 18em; }
+.cally-lib .bar button { flex: none; width: 2.4em; }
+.cally-lib .status { margin: 0; }
+.cally-lib .grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; align-content: start; }
+.cally-lib figure { margin: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cally-lib figure > button { position: relative; width: 100%; height: auto; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border-radius: 10px; }
+.cally-lib figure img, .cally-lib figure video { width: 100%; height: 100%; object-fit: cover; border: 0; pointer-events: none; }
+.cally-lib .badge { position: absolute; right: 6px; bottom: 6px; color: #fff; text-shadow: 0 1px 4px #000; }
+.cally-lib figcaption { display: flex; gap: 4px; align-items: center; }
+.cally-lib figcaption span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cally-lib figcaption :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cally-lib figcaption button { flex: none; width: 2.2em; }
+.cally-lib .more { grid-column: 1 / -1; }
+
+/* Pasted images */
+.cally-props { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+#cally-stage .cally-prop { position: absolute; width: calc(14em * var(--s, 1)); min-width: 5em; pointer-events: auto; }
+.cally-prop :is(img, video) { display: block; width: 100%; height: auto; transform: rotate(var(--r, 0deg)) scaleX(var(--f, 1)); filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6)); }
+.cally-prop .cally-art img { border: 0; }

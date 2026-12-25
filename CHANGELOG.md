@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.10.1
+- Fixed: scenes created from the library had no background file and looked blank. Existing ones are repaired on load.
+
+## 0.10.0
+- Added: paste images from the clipboard onto theatre scenes, and turn them into actors, items, scenes or backdrops.
+
+## 0.9.0
+- Added: backdrop library with image folders, world scenes and scene compendiums.
+
+## 0.8.0
+- Added: freeform sheets from images and PDFs, with placed fields, type anywhere, drawing and highlighting.
+
+## 0.7.1
+- Changed: freeform image and PDF sheets added to the planned features.
+
+## 0.7.0
+- Added: handouts, GM-requested rolls and configurable roll outcomes.
+- Removed: the canvas tokens trial. Its portrait tokens are cleared automatically.
+
+## 0.6.0
+- Added: canvas tokens trial for theatre scenes, with targeting, a locked camera and name plates and handles over each token.
+
+## 0.5.3
+- Changed: a failed quick capture now shows which step failed and why.
+- Changed: the NPC description is written while the actor is created.
+- Fixed: quick capture could pick a video file as an actor portrait.
+
 ## 0.5.2
 - Fixed: the Director tab was missing with systems that use their own sidebar, such as Daggerheart.
 

@@ -1,8 +1,9 @@
-# Features (0.5.2)
+# Features (0.10.1)
 
 - Theatre scenes: real Foundry scenes with the canvas hidden; grid scenes work as usual
 - GM override between theatre and canvas (Director tab button or Shift+T, on your screen only)
 - Option per scene to use the scene background as the backdrop
+- Chosen backdrops are saved as the scene’s own background, with size and thumbnail on new scenes
 - Backdrops (image or video), scene title, tags, fades and title cards
 - Ambience through the scene's playlist
 - Cast portraits: visual novel, cards or free placement, per scene with a world default
@@ -26,6 +27,16 @@
 - Dungeon World fronts and Apocalypse World threats with tickable portents and countdowns
 - GM prompts and player moves that post to chat and roll
 - Secrets and clues per scene, revealed one at a time
+- Handouts per scene (journals, pages, images), hidden until revealed; they open for players and stay on the stage
+- GM-requested rolls for chosen players
+- Outcome labels: bands on totals, counted successes or highest die
+- Freeform sheets from an image or PDF pages: type anywhere with no setup, or place text, number, checkbox, circle, box track and roll fields
+- Draw and highlight on sheets
+- Reusable sheet templates, handed out as one copy per player, optionally linked to an actor
+- Sheets button on the stage, and Shift+S to open your sheet (rebindable)
+- Backdrop library (Shift+L, rebindable): images and videos from chosen folders, world scenes and scene compendiums, with search; set a backdrop or create a new theatre scene
+- Paste images from the clipboard onto theatre scenes: uploaded as WebP (or WebM for clips), shown with a name plate; move, resize, spin, flip, rename and hide
+- Turn a pasted image into an actor, item, new scene or backdrop
 
 ## Planned
-Targetable actors in visual novel mode; handouts and journals reveal; configurable outcomes (totals and dice pools); GM-requested rolls; popcorn initiative; quick bar; RollTable importer; PDF viewer; flowchart, map and deck views; shared sticky-note board; player contributions with approval; saved layouts; session list of new NPCs and places.
+Targetable actors; popcorn initiative; quick bar; RollTable importer; PDF viewer; flowchart, map and deck views; shared sticky-note board; player contributions with approval; saved layouts; session list of new NPCs and places. Using a PDF’s own fillable fields on sheets.

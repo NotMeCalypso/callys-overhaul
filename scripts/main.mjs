@@ -1,5 +1,11 @@
 import { M } from "./common.mjs";
 import { ZoneConfig } from "./zones.mjs";
+import { watchHandouts } from "./handouts.mjs";
+import { OutcomeConfig, registerRollHooks } from "./rolls.mjs";
+import { registerSheets } from "./sheets.mjs";
+import { openLibrary, refreshLibrary, redrawLibrary } from "./library.mjs";
+import { registerPaste } from "./props.mjs";
+import { repairBackdrops } from "./backdrop.mjs";
 import { render, flipPortrait } from "./stage.mjs";
 import { CallyTab, refreshTab, toggleGrid } from "./tab.mjs";
 
@@ -50,6 +56,14 @@ Hooks.once("init", () => {
   register("moves", { config: false, type: Array, default: [], onChange: refresh });
   game.settings.registerMenu(M, "zonesMenu", { name: "CALLY.Zones", hint: "CALLY.ZonesHint", label: "CALLY.ZonesButton",
     icon: "fa-solid fa-layer-group", type: ZoneConfig, restricted: true });
+  register("outcomes", { config: false, type: Object, default: {} });
+  game.settings.registerMenu(M, "outcomesMenu", { name: "CALLY.Outcomes", hint: "CALLY.OutcomesHint", label: "CALLY.OutcomesButton",
+    icon: "fa-solid fa-dice", type: OutcomeConfig, restricted: true });
+  registerSheets(refresh);
+  register("libraryFolders", { config: false, type: Array, default: [] });
+  game.keybindings.register(M, "library", { name: "CALLY.Library", editable: [{ key: "KeyL", modifiers: ["Shift"] }], restricted: true,
+    onDown: () => { openLibrary(); return true; } });
+  register("pasteFolder", { type: String, default: "", filePicker: "folder" }, "Paste");
   register("portraitFolder", { type: String, default: "", filePicker: "folder" }, "Portraits");
   register("backdropFolder", { type: String, default: "", filePicker: "folder" }, "Backdrops");
   register("summaryFields", { type: String, default: "", onChange: refresh }, "Summary");
@@ -78,8 +92,24 @@ Hooks.once("setup", () => {
     name: "CALLY.Setting.ActorType", hint: "CALLY.Setting.ActorTypeHint" });
 });
 
+registerRollHooks();
+
+/* The 0.6.0 canvas trial is gone: clear the portrait tokens it left behind. */
+async function removeTrialTokens() {
+  if (!game.users.activeGM?.isSelf) return;
+  for (const scene of game.scenes) {
+    if (!scene.getFlag(M, "theatre")?.canvas) continue;
+    const ids = scene.tokens.filter(d => d.getFlag(M, "portrait")).map(d => d.id);
+    if (ids.length) await scene.deleteEmbeddedDocuments("Token", ids);
+    await scene.setFlag(M, "theatre", { canvas: false });
+  }
+}
+
+registerPaste();
+Hooks.once("ready", () => { watchHandouts(); removeTrialTokens().then(repairBackdrops); });
 Hooks.once("ready", () => { applyAccessibility(); refresh(); });
-Hooks.on("canvasReady", refresh);
+Hooks.on("canvasReady", () => { refresh(); refreshLibrary(); });
+Hooks.on("updateScene", () => redrawLibrary());
 Hooks.on("collapseSidebar", () => setTimeout(refresh, 400));
 window.addEventListener("resize", refresh);
 for (const hook of ["updateScene", "deleteScene", "updateActor", "deleteActor", "updateUser", "createPlaylist", "deletePlaylist", "createLevel", "updateLevel", "deleteLevel"]) {

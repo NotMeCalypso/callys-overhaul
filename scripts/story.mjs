@@ -45,7 +45,7 @@ export async function useMove(id) {
   const content = `<h3>${esc(move.name)}</h3><p>${esc(move.text).replaceAll("\n", "<br>")}</p>`;
   if (!move.formula?.trim()) return ChatMessage.create({ speaker, content });
   if (!Roll.validate(move.formula)) return ui.notifications.warn(t("BadFormula"));
-  await new Roll(move.formula, actor?.getRollData() ?? {}).toMessage({ speaker, flavor: content });
+  await new Roll(move.formula, actor?.getRollData() ?? {}).toMessage({ speaker, flavor: content, flags: { [M]: { labelled: true } } });
 }
 
 export async function openPlayerMoves() {

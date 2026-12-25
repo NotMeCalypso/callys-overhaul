@@ -17,5 +17,8 @@ Player characters appear automatically once each player has an assigned characte
 
 See [FEATURES.md](FEATURES.md) and [CHANGELOG.md](CHANGELOG.md).
 
+## Credits
+PDF pages are drawn with PDF.js (Apache License 2.0), included in `lib/pdfjs`.
+
 ## Releasing
-Create a release tagged `v0.5.2` and attach `module.json` and `callys-overhaul-0.5.2.zip`.
+Create a release tagged `v0.10.1` and attach `module.json` and `callys-overhaul-0.10.1.zip`.
