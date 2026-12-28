@@ -6,6 +6,8 @@ import { registerSheets } from "./sheets.mjs";
 import { openLibrary, refreshLibrary, redrawLibrary } from "./library.mjs";
 import { registerPaste } from "./props.mjs";
 import { repairBackdrops } from "./backdrop.mjs";
+import { registerSession } from "./session.mjs";
+import { registerWeb } from "./web.mjs";
 import { render, flipPortrait } from "./stage.mjs";
 import { CallyTab, refreshTab, toggleGrid } from "./tab.mjs";
 
@@ -60,9 +62,12 @@ Hooks.once("init", () => {
   game.settings.registerMenu(M, "outcomesMenu", { name: "CALLY.Outcomes", hint: "CALLY.OutcomesHint", label: "CALLY.OutcomesButton",
     icon: "fa-solid fa-dice", type: OutcomeConfig, restricted: true });
   registerSheets(refresh);
+  registerSession(refresh);
+  registerWeb();
   register("libraryFolders", { config: false, type: Array, default: [] });
   game.keybindings.register(M, "library", { name: "CALLY.Library", editable: [{ key: "KeyL", modifiers: ["Shift"] }], restricted: true,
     onDown: () => { openLibrary(); return true; } });
+  register("absent", { config: false, type: Array, default: [], onChange: refresh });
   register("pasteFolder", { type: String, default: "", filePicker: "folder" }, "Paste");
   register("portraitFolder", { type: String, default: "", filePicker: "folder" }, "Portraits");
   register("backdropFolder", { type: String, default: "", filePicker: "folder" }, "Backdrops");

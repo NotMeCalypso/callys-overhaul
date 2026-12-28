@@ -154,3 +154,38 @@ body.cally-still #cally-stage *, body.cally-still .cally-title { animation: none
 #cally-stage .cally-prop { position: absolute; width: calc(14em * var(--s, 1)); min-width: 5em; pointer-events: auto; }
 .cally-prop :is(img, video) { display: block; width: 100%; height: auto; transform: rotate(var(--r, 0deg)) scaleX(var(--f, 1)); filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .6)); }
 .cally-prop .cally-art img { border: 0; }
+
+/* Table importer, PDF reader and scene web */
+.cally-window .window-content { padding: 8px; overflow: hidden; }
+.cally-fill { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+.cally-fill .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cally-fill .bar button { width: auto; flex: none; }
+.cally-fill .bar input[type="number"] { width: 4.5em; }
+.cally-fill .bar input[type="search"] { width: 14em; }
+.cally-fill .grow { flex: 1; }
+.cally-fill .hint { margin: 0; }
+.cally-fill .scroll { flex: 1; overflow: auto; min-height: 0; }
+.cally-fill label.grow { min-height: 140px; }
+.cally-fill textarea { flex: 1; resize: none; }
+.cally-fill button[aria-pressed="true"] { outline: 2px solid var(--cally-accent); }
+.pdfpage { position: relative; background: #fff; }
+.pdfpage canvas { display: block; }
+.textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; user-select: text; }
+.textLayer :is(span, br) { position: absolute; white-space: pre; color: transparent; cursor: text; transform-origin: 0 0; user-select: text; }
+.textLayer ::selection { background: rgba(60, 120, 255, .35); }
+.board { position: relative; width: 100%; min-height: 100%; height: 520px; }
+.board.mapped { height: auto; min-height: 0; }
+.board .map { display: block; width: 100%; border: 0; pointer-events: none; }
+.board svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.board line { stroke: var(--cally-accent); stroke-width: 2; }
+.board circle { fill: var(--cally-accent); }
+.cally-fill .node { width: 12%; min-width: 7em; height: auto; min-height: 2.6em; padding: 4px; white-space: normal; line-height: 1.2; border-radius: 10px; color: #f5f3ff; background: #2a2450; border: 1px solid #8a80c0; cursor: grab; text-align: center; }
+.board .node { position: absolute; margin: 0; }
+.tray { display: flex; flex-wrap: wrap; gap: 4px; }
+.tray .node { width: auto; touch-action: none; }
+.deck { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; align-content: start; }
+.deck .card { display: flex; flex-direction: column; height: auto; padding: 4px; gap: 3px; border-radius: 12px; white-space: normal; }
+.deck img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 0; border-radius: 8px; }
+.cally-fill :is(.node, .card).active { outline: 3px solid var(--cally-warm); }
+.cally-fill :is(.node, .card).next { outline: 2px dashed var(--cally-accent); }
+.cally-fill :is(.node, .card).chosen, .cally-fill .node.from { box-shadow: 0 0 0 3px var(--cally-accent); }

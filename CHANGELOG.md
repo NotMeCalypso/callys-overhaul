@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+- Added: table importer, session list, PDF reader, and scene web with flowchart, map and deck views.
+
+## 0.11.0
+- Added: remove player characters from the stage, for one scene or every scene.
+
 ## 0.10.1
 - Fixed: scenes created from the library had no background file and looked blank. Existing ones are repaired on load.
 

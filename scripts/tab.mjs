@@ -1,10 +1,14 @@
 import { M, SILHOUETTE, t, esc, get, theatre, setTheatre, picker, matchFile } from "./common.mjs";
-import { render, currentScene, sceneBackground, addToCast, view, zonesOf, setState, partyActors } from "./stage.mjs";
+import { render, currentScene, sceneBackground, addToCast, view, zonesOf, setState, partyActors, awayParty, restoreCharacter } from "./stage.mjs";
 import { defaultZones } from "./zones.mjs";
 import { handoutsHtml, handoutAction } from "./handouts.mjs";
 import { sheetsHtml, sheetAction } from "./sheets.mjs";
 import { openLibrary } from "./library.mjs";
 import { sceneWithBackdrop, setBackdrop, thumbnail } from "./backdrop.mjs";
+import { openImporter } from "./tables.mjs";
+import { openPdf } from "./pdf-viewer.mjs";
+import { openWeb } from "./web.mjs";
+import { sessionHtml, sessionAction } from "./session.mjs";
 import { requestRoll } from "./rolls.mjs";
 import { storyHtml, storyAction, addSecret, setFrontStep } from "./story.mjs";
 
@@ -39,7 +43,7 @@ async function attempt(step, name, action) {
   }
 }
 
-async function createNpc(name, text) {
+export async function createNpc(name, text) {
   // Actor portraits must be still images, unlike backdrops
   const img = await matchFile(get("portraitFolder"), `${name} ${text}`, /\.(png|jpe?g|webp|avif|gif|svg)$/i) ?? SILHOUETTE;
   const type = actorType();
@@ -104,6 +108,9 @@ function controls() {
   body.innerHTML = `
     <input type="text" name="capture" placeholder="${esc(t("CapturePlaceholder"))}" aria-label="${esc(t("Capture"))}">
     <button type="button" data-do="library"><i class="fa-solid fa-images"></i> ${esc(t("Library"))}</button>
+    <button type="button" data-do="web"><i class="fa-solid fa-diagram-project"></i> ${esc(t("SceneWeb"))}</button>
+    <button type="button" data-do="pdf"><i class="fa-solid fa-file-pdf"></i> ${esc(t("PdfReader"))}</button>
+    <button type="button" data-do="table"><i class="fa-solid fa-table-list"></i> ${esc(t("ImportTable"))}</button>
     <button type="button" data-do="new"><i class="fa-solid fa-plus"></i> ${esc(t("NewScene"))}</button>
     ${!scene ? "" : `<label class="check"><input type="checkbox" name="enabled" ${data.enabled ? "checked" : ""}> ${esc(t("TheatreScene"))}</label>`}
     ${!data.enabled ? "" : `
@@ -116,10 +123,11 @@ function controls() {
     <button type="button" data-do="clearActed"><i class="fa-solid fa-eraser"></i> ${esc(t("ClearActed"))}</button>
     <label>${esc(t("Ambience"))}<select name="playlist">${option("", "—", scene.playlist?.id ?? "")}${game.playlists.map(p => option(p.id, p.name, scene.playlist?.id ?? "")).join("")}</select></label>
     ${scene.active ? "" : `<button type="button" data-do="activate"><i class="fa-solid fa-play"></i> ${esc(t("Activate"))}</button>`}
+    ${awayParty(scene).map(a => `<button type="button" data-do="restore" data-id="${a.id}"><i class="fa-solid fa-user-plus"></i> ${esc(t("BringBack", { name: a.name }))}</button>`).join("")}
     <p class="hint">${esc(t("DropHint"))}</p>`}
     <button type="button" data-do="grid" aria-pressed="${view.forceGrid}"><i class="fa-solid fa-border-all"></i> ${esc(t(view.forceGrid ? "BackToTheatre" : "ShowCanvas"))}</button>`;
   body.insertAdjacentHTML("beforeend", `<button type="button" data-do="askRoll"><i class="fa-solid fa-dice"></i> ${esc(t("AskRoll"))}</button>`
-    + (data.enabled ? handoutsHtml(scene) : "") + sheetsHtml() + storyHtml(data));
+    + (data.enabled ? handoutsHtml(scene) : "") + sheetsHtml() + storyHtml(data) + sessionHtml());
   return body;
 }
 
@@ -206,6 +214,11 @@ export class CallyTab extends AbstractSidebarTab {
     if (action === "activate") await scene.activate();
     else if (action === "grid") toggleGrid();
     else if (action === "library") openLibrary();
+    else if (action === "web") openWeb();
+    else if (action === "pdf") openPdf();
+    else if (action === "table") openImporter();
+    else if (action.startsWith("session")) await sessionAction(action);
+    else if (action === "restore") await restoreCharacter(scene, game.actors.get(id));
     else if (action === "askRoll") await requestRoll();
     else if (action.startsWith("sheet")) await sheetAction(action, id);
     else if (action.startsWith("handout")) await handoutAction(action, id, scene);

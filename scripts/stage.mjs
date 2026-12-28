@@ -15,6 +15,25 @@ const stillMotion = () => get("reducedMotion") || window.matchMedia("(prefers-re
 const slide = (element, dx, dy) => element.animate({ translate: [`${dx}px ${dy}px`, "0px 0px"] }, { duration: 450, easing: "cubic-bezier(.22, .8, .3, 1)" });
 export const partyActors = () => [...new Set([...game.users.filter(u => !u.isGM && u.character).map(u => u.character), ...linkedActors()])];
 
+/* Player characters can be taken off one scene, or every scene, and brought back. */
+const isAway = (scene, actor) => (theatre(scene).away ?? []).includes(actor.id) || get("absent").includes(actor.id);
+export const presentParty = scene => partyActors().filter(a => !isAway(scene, a));
+export const awayParty = scene => partyActors().filter(a => isAway(scene, a));
+
+export async function restoreCharacter(scene, actor) {
+  await setTheatre(scene, { away: (theatre(scene).away ?? []).filter(id => id !== actor.id) });
+  if (get("absent").includes(actor.id)) await game.settings.set(M, "absent", get("absent").filter(id => id !== actor.id));
+}
+
+async function removeCharacter(scene, actor) {
+  const choice = await foundry.applications.api.DialogV2.wait({
+    window: { title: t("Remove") }, position: { width: 360 }, content: `<p>${esc(t("RemovePc", { name: actor.name }))}</p>`,
+    buttons: [{ action: "scene", label: "CALLY.ThisScene", default: true }, { action: "all", label: "CALLY.AllScenes" }], rejectClose: false
+  });
+  if (choice === "scene") await setTheatre(scene, { away: [...new Set([...(theatre(scene).away ?? []), actor.id])] });
+  if (choice === "all") await game.settings.set(M, "absent", [...new Set([...get("absent"), actor.id])]);
+}
+
 export function sceneBackground(scene) {
   const level = canvas?.scene === scene ? canvas.level : scene?.initialLevel;
   return level?.background?.src ?? "";
@@ -148,6 +167,7 @@ function portrait(actor, scene, { pc, style, index, zones }) {
   if (game.user.isGM) {
     if (spot) tools += button("spot", "fa-star", "Spotlight", data.spotlight === actor.id);
     if (!pc) tools += button("hide", s.hidden ? "fa-eye-slash" : "fa-eye", s.hidden ? "Reveal" : "Hide") + button("remove", "fa-xmark", "Remove");
+    else tools += button("remove", "fa-xmark", "Remove");
   }
   const classes = [pc ? "pc" : "npc", s.hidden && "hidden-npc", mine && (free || style === "zones") && "movable",
     spot && data.spotlight === actor.id && "spotlit", acted && s.acted && "acted"].filter(Boolean).join(" ");
@@ -202,7 +222,7 @@ export function render() {
     const actor = game.actors.get(entry.actorId);
     if (actor && !partyActors().includes(actor) && (game.user.isGM || !entry.hidden)) people.push({ actor, pc: false, index });
   });
-  partyActors().forEach((actor, index) => people.push({ actor, pc: true, index }));
+  presentParty(scene).forEach((actor, index) => people.push({ actor, pc: true, index }));
   const draw = p => portrait(p.actor, scene, { ...p, style, zones });
   const zoneIndex = p => zoneOf(stateOf(scene, p.actor), zones);
   const cast = style === "free" ? people.map(draw).join("")
@@ -250,8 +270,9 @@ export function render() {
 }
 
 export async function addToCast(actor, scene = currentScene()) {
+  if (partyActors().includes(actor)) return restoreCharacter(scene, actor);
   const cast = theatre(scene).cast ?? [];
-  if (cast.some(c => c.actorId === actor.id) || partyActors().includes(actor)) return;
+  if (cast.some(c => c.actorId === actor.id)) return;
   await setTheatre(scene, { cast: [...cast, { actorId: actor.id, hidden: false }] });
 }
 
@@ -318,7 +339,7 @@ async function onClick(event) {
     }
     case "spot": return setTheatre(scene, { spotlight: theatre(scene).spotlight === actor.id ? "" : actor.id });
     case "hide": return setTheatre(scene, { cast: cast.map(c => c.actorId === actor.id ? { ...c, hidden: !c.hidden } : c) });
-    case "remove": return setTheatre(scene, { cast: cast.filter(c => c.actorId !== actor.id) });
+    case "remove": return partyActors().includes(actor) ? removeCharacter(scene, actor) :  setTheatre(scene, { cast: cast.filter(c => c.actorId !== actor.id) });
   }
 }
 

@@ -15,7 +15,7 @@ const pointer = { x: null, y: null };
 
 export const pasteFolder = () => get("pasteFolder") || `worlds/${game.world.id}/pasted`;
 
-async function upload(blob, extension) {
+export async function upload(blob, extension) {
   const folder = pasteFolder();
   let built = "";
   for (const part of folder.split("/")) {

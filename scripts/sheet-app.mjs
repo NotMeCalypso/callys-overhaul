@@ -1,10 +1,10 @@
 /* The sheet window: a page image with fields, typed notes and drawings laid over it. */
 import { M, t, esc } from "./common.mjs";
 import { templates, saveTemplate, sheetData } from "./sheets.mjs";
+import { loadPdf, renderPage, route } from "./pdf.mjs";
 
 const TYPES = { text: [0.25, 0.035], number: [0.08, 0.035], check: [0.035, 0.025], circle: [0.1, 0.035], track: [0.25, 0.03], roll: [0.16, 0.04] };
 const COLORS = ["#1d2a6b", "#b3202a", "#1f7a3d", "#111111"];
-const route = src => /^(https?:|data:|blob:)/.test(src) ? src : foundry.utils.getRoute(src);
 const slug = s => String(s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const clamp = v => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
 const images = new Map();
@@ -14,15 +14,8 @@ function pageImage({ src, page }) {
   if (!page) return route(src);
   const key = `${src}#${page}`;
   if (!images.has(key)) images.set(key, (async () => {
-    const lib = new URL("../lib/pdfjs/", import.meta.url).href;
-    const pdfjs = await import(`${lib}pdf.min.mjs`);
-    pdfjs.GlobalWorkerOptions.workerSrc = `${lib}pdf.worker.min.mjs`;
-    const doc = await pdfjs.getDocument({ url: route(src), standardFontDataUrl: `${lib}standard_fonts/`, isEvalSupported: false }).promise;
-    const sheet = await doc.getPage(Math.min(page, doc.numPages));
-    const viewport = sheet.getViewport({ scale: 1600 / sheet.getViewport({ scale: 1 }).width });
-    const canvas = Object.assign(document.createElement("canvas"), { width: viewport.width, height: viewport.height });
-    await sheet.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-    return canvas.toDataURL("image/webp", 0.92);
+    const { doc } = await loadPdf(src);
+    return (await renderPage(doc, page)).canvas.toDataURL("image/webp", 0.92);
   })().catch(err => { images.delete(key); throw err; }));
   return images.get(key);
 }

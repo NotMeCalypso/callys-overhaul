@@ -21,4 +21,4 @@ See [FEATURES.md](FEATURES.md) and [CHANGELOG.md](CHANGELOG.md).
 PDF pages are drawn with PDF.js (Apache License 2.0), included in `lib/pdfjs`.
 
 ## Releasing
-Create a release tagged `v0.10.1` and attach `module.json` and `callys-overhaul-0.10.1.zip`.
+Create a release tagged `v0.12.0` and attach `module.json` and `callys-overhaul-0.12.0.zip`.
